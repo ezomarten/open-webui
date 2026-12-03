@@ -31,6 +31,9 @@
 
 	export let ollama = false;
 
+	// fork:openrouter-zdr — direct connections bypass the server verify/model-list proxy
+	export let direct = false;
+
 	export let connection: any = null;
 
 	let url = '';

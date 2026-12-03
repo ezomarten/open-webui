@@ -127,6 +127,13 @@
 		contentEl.style.top = `${top}px`;
 	}
 
+	// Fork keeps upstream's menuitem role marker for keyboard navigation.
+	function markMenuItems() {
+		contentEl
+			?.querySelectorAll('button:not([role]), a[href]:not([role])')
+			.forEach((item) => item.setAttribute('role', 'menuitem'));
+	}
+
 	async function handleMouseEnter() {
 		open = true;
 		await tick();

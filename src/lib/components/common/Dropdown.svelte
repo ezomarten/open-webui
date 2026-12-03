@@ -162,6 +162,13 @@
 		}
 	}
 
+	// Fork keeps upstream's keyboard-open entry point for the handleKeydown path.
+	function openDropdown(focusContent = false) {
+		if (show) return;
+		show = true;
+		onOpenChange(true);
+	}
+
 	// React to external show changes (e.g. bind:show toggled by parent component)
 	$: if (show) {
 		tick().then(() => {

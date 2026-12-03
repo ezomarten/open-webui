@@ -675,7 +675,8 @@
 	};
 
 	const openImportPicker = (format: NoteImportFormat, mode: NoteImportMode) => {
-		if (!note?.write_access || editing || importInProgress) {
+		if (!note?.write_access || versionIdx !== null || importInProgress) {
+			// fork:notes-md-import — version-diff editing guard (upstream v0.13.5 removed the editing flag)
 			return;
 		}
 
@@ -698,7 +699,8 @@
 	};
 
 	const pasteMarkdownFromClipboard = async (mode: NoteImportMode) => {
-		if (!note?.write_access || editing || importInProgress) {
+		if (!note?.write_access || versionIdx !== null || importInProgress) {
+			// fork:notes-md-import — version-diff editing guard (upstream v0.13.5 removed the editing flag)
 			return;
 		}
 
