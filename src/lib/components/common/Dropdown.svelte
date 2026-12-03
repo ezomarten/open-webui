@@ -36,6 +36,7 @@
 	export let sideOffset = 4;
 
 	let triggerEl: HTMLElement;
+	let triggerControl: HTMLElement | null = null; // fork keeps upstream's trigger-control a11y pattern
 	let contentEl: HTMLDivElement;
 
 	function isTargetWithinNestedSubmenuTree(target: EventTarget | null) {
