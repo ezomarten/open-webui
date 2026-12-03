@@ -52,7 +52,7 @@ For more information, be sure to check out our [Open WebUI Documentation](https:
 
 This repository is a deployment-focused fork of Open WebUI `v0.13.5`. It keeps the upstream application intact where possible and adds the minimum patch set needed for a dual-host deployment where the main app stays protected while anonymous public shares are exposed from a separate host.
 
-Fork mainline now tracks upstream `v0.13.5`. The current published fork release is `0.12.3-publicshare.1` (the `0.13.5-publicshare.1` sync is pending release).
+Fork mainline now tracks upstream `v0.13.5`. The current published fork release is `v0.13.5-publicshare.1`.
 
 The local build path in this README targets the current `v0.13.5` fork head. GHCR examples below are pinned to the latest published release tag.
 
@@ -75,7 +75,7 @@ docker build --provenance=false --sbom=false --build-arg USE_SLIM=false -t open-
 Pull the current published release image:
 
 ```bash
-docker pull ghcr.io/ezomarten/open-webui:0.12.3-publicshare.1
+docker pull ghcr.io/ezomarten/open-webui:0.13.5-publicshare.1
 ```
 
 Relevant configuration for this fork:
@@ -100,7 +100,7 @@ OLLAMA_BASE_URL=http://host.docker.internal:11434
 # OPENAI_API_KEY=sk-...
 ```
 
-To run the current published release image instead of a local build, set `OPENWEBUI_IMAGE=ghcr.io/ezomarten/open-webui:0.12.3-publicshare.1` (digest `sha256:6a66c28212a2a702aec39183c5d47d0372f3dd404f50d97a3d45be713702cc0e`).
+To run the current published release image instead of a local build, set `OPENWEBUI_IMAGE=ghcr.io/ezomarten/open-webui:0.13.5-publicshare.1` (digest `sha256:46fd12235b59bc03ee5ac8703cfd645d1e69ce1e53d9a759b050686ec0b8ccf7`).
 
 Example `compose.yaml`:
 
