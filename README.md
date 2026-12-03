@@ -100,7 +100,7 @@ OLLAMA_BASE_URL=http://host.docker.internal:11434
 # OPENAI_API_KEY=sk-...
 ```
 
-To run the current published release image instead of a local build, set `OPENWEBUI_IMAGE=ghcr.io/ezomarten/open-webui:0.13.5-publicshare.2` (digest recorded in the release record; the `.1` image predates the model-list hotfix).
+To run the current published release image instead of a local build, set `OPENWEBUI_IMAGE=ghcr.io/ezomarten/open-webui:0.13.5-publicshare.2` (digest `sha256:aa1a69a43f08f060a8755e7d97e8081f7a991ddc83e7d1ee429b776f96a7e3b0`; the `.1` image predates the model-list hotfix).
 
 Example `compose.yaml`:
 
