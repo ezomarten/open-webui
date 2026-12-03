@@ -83,9 +83,7 @@ def run_migrations():
         if DATABASE_URL and DATABASE_URL.startswith('postgres'):
             from sqlalchemy import create_engine, text
 
-            lock_key = int.from_bytes(
-                hashlib.sha256(b'open-webui-run-migrations').digest()[:8], 'big'
-            ) - (1 << 63)
+            lock_key = int.from_bytes(hashlib.sha256(b'open-webui-run-migrations').digest()[:8], 'big') - (1 << 63)
             engine = create_engine(DATABASE_URL, pool_pre_ping=True)
             try:
                 with engine.connect() as connection:
@@ -93,9 +91,7 @@ def run_migrations():
                     try:
                         _upgrade()
                     finally:
-                        connection.execute(
-                            text('SELECT pg_advisory_unlock(:key)'), {'key': lock_key}
-                        )
+                        connection.execute(text('SELECT pg_advisory_unlock(:key)'), {'key': lock_key})
             finally:
                 engine.dispose()
         else:
