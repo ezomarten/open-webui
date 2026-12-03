@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.5-publicshare.2] - 2026-12-04
+
+### Fork-hotfix
+
+- Fixed the empty-model-list regression after `v0.13.5-publicshare.1`: the merge kept the fork's browser-direct-connections body inside `getModels` while the v0.13.5 signature dropped the `connections` parameter (upstream removed browser-direct connections entirely along with the admin `ENABLE_DIRECT_CONNECTIONS` row), so every `getModels` call threw `ReferenceError: connections is not defined` and the models store stayed empty — the Admin Models page showed nothing and chats had no model selector. The orphaned aggregation block was removed from `src/lib/apis/index.ts` (upstream parity); the dead `execute:tool` / `request:terminal` / `request:chat:completion` socket branches in `+layout.svelte` were removed too (the v0.13.5 backend no longer emits those events and `src/lib/apis/terminal` was deleted with the machines rework).
+- Restored declarations lost in the merge: `triggerControl` in `Dropdown.svelte` (crashed layout hydration with `ReferenceError: triggerControl is not defined`) plus an `openDropdown` wrapper for upstream's keyboard-open path, `markMenuItems` in `DropdownSub.svelte`, and the `direct` prop in `AddConnectionModal.svelte`. The lost `editing` version-diff guard in the `NoteEditor.svelte` fork import/paste handlers now uses `versionIdx !== null` (upstream v0.13.5 renamed the concept).
+- A full `svelte-check` pass after the fixes leaves only `Cannot find name` findings that are byte-identical in pristine upstream v0.13.5 (google/gapi globals, electron `appData`, the `dict` annotation, strict-mode type noise).
+- Validation: local image rebuilt and `docker compose up -d --force-recreate open-webui` healthy with 0 restarts, `/api/models` returns 222 models for the admin session (the Unsloth connection at `100.116.16.71:8888` currently hangs when authenticated and contributes nothing), and `scripts/chat_smoke.py` returned `pong` in both non-stream and stream modes; fork-wiring gate 113 passed; both Frontend Build workflows and Python CI green on the hotfix commit.
+
 ## [0.13.5-publicshare.1] - 2026-12-03
 
 ### Fork-sync
@@ -15,7 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `fetch_url` Web Loader timeout now reads the persistent `web.loader.timeout` config key (`get_web_loader_timeout_seconds(config)` instead of the removed `app.state.config.WEB_LOADER_TIMEOUT`), and `normalize_task_response` was re-pointed at upstream's renamed `chat_completion_message_template`.
 - Added Alembic merge revision `d5e6f7a8b9c0` (joins fork head `e8a3c7d9f1b4` with upstream head `5e7a2c9d4b13`) so `alembic upgrade head` runs on a single head.
 - Hardened `run_migrations()` with a Postgres advisory lock (new `migration-lock` feature): with `UVICORN_WORKERS > 1` the six workers previously raced on upstream's new `CREATE TABLE comment` migration (`UniqueViolation`, `pg_type` collision); the lock serializes the upgrade so exactly one worker migrates while the others wait.
-- Post-release hotfix (same day, on `main` after the tag): fixed the empty-model-list regression caused by the merge keeping the removed browser-direct-connections body in `getModels` (`ReferenceError: connections`), removed the dead `execute:tool` / `request:terminal` / `request:chat:completion` socket branches whose events and helpers upstream v0.13.5 deleted, restored the lost `triggerControl` / `openDropdown` / `markMenuItems` / `direct` declarations and the version-diff guard in the notes import handlers.
 - Guard updates: `test_web_fetch_timeouts.py` was rewritten for the config-dict timeout helper and the `Config.get`-based `fetch_url` budget; the unused `marked` import was dropped from `Notes.svelte` to satisfy the `notes-md-import` wiring guard.
 - All 14 manifest fork features preserved; the fork-wiring gate ran green on both sides of the merge (25 targets / 113 tests passed before and after), `ruff format --check backend` is clean (385 files), the backend `import open_webui.main` smoke test reports `VERSION 0.13.5`, and the full frontend production build compiled locally on this host (SSR + client bundles + `adapter-static` wrote `build/`).
 
