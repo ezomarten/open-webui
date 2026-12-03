@@ -22,6 +22,9 @@ on:
       - 'docs/**'
       - '*.md'
 
+env:
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 jobs:
   build:
     name: 'Format & Build Frontend'
