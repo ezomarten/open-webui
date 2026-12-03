@@ -10,7 +10,7 @@
 	import { LanguageDescription, indentUnit } from '@codemirror/language';
 	import { languages } from '@codemirror/language-data';
 	import { oneDark } from '@codemirror/theme-one-dark';
-	import type { Chunk, MergeView } from '@codemirror/merge';
+	import type { Chunk } from '@codemirror/merge';
 	import Dropdown from './Dropdown.svelte';
 	import DropdownMenu from './DropdownMenu.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
@@ -27,7 +27,7 @@
 		lineAlignment,
 		alignChangedLines,
 		clearLineAlignment,
-		pairedLinePosition
+		alignmentGeometryChanged
 	} from './diffEditorAlignment';
 	import {
 		diffPresentation,
@@ -42,7 +42,7 @@
 		chunkOverview,
 		changedLineCounts,
 		nearestOverviewChunk,
-		diffEditorConfig,
+		DiffEditorView,
 		type MergeDirection
 	} from './diffEditor';
 
@@ -78,7 +78,7 @@
 	let working = '';
 	let proposal = '';
 	let comparing = false;
-	let merge: MergeView | null = null;
+	let merge: DiffEditorView | null = null;
 	let visibleChunks: readonly Chunk[] = [];
 	let showOptions = false;
 	let optionsDropdown: Dropdown;
@@ -245,6 +245,7 @@
 		if (!merge || !chunkCount) return;
 		activeChunk = Math.max(0, Math.min(index, chunkCount - 1));
 		const chunk = visibleChunks[activeChunk];
+		merge.scrollSource = chunk.toB > chunk.fromB ? merge.b : merge.a;
 		for (const [view, start] of [
 			[merge.a, chunk.fromA],
 			[merge.b, chunk.fromB]
@@ -323,7 +324,6 @@
 		activeChunk = 0;
 		if (merge) {
 			clearLineAlignment(merge.a, merge.b);
-			merge.reconfigure({ gutter: !ignoreWhitespace && !ignoreEmphasis });
 		}
 		updatePresentation?.(true);
 		refresh();
@@ -331,7 +331,7 @@
 
 	const mountMerge = (node: HTMLElement) => {
 		let disposed = false;
-		let view: MergeView | null = null;
+		let view: DiffEditorView | null = null;
 		let observer: MutationObserver | undefined;
 		let alignmentFrame = 0;
 		let presentationFrame = 0;
@@ -371,7 +371,35 @@
 		};
 		updatePresentation = schedulePresentation;
 		let alignmentDocuments: readonly [Text, Text] | null = null;
-		let alignmentGeometry = '';
+		let alignmentGeometry: readonly number[] | null = null;
+		const scheduleAlignment = () => {
+			if (alignmentFrame || disposed) return;
+			// Align after both virtualized editors have measured their visible lines.
+			alignmentFrame = requestAnimationFrame(() => {
+				alignmentFrame = 0;
+				if (!disposed && view) {
+					const documents = [view.a.state.doc, view.b.state.doc] as const;
+					const geometry = [
+						view.a.contentDOM.clientWidth,
+						view.b.contentDOM.clientWidth,
+						view.a.defaultLineHeight,
+						view.b.defaultLineHeight
+					];
+					const resized =
+						alignmentGeometry && alignmentGeometryChanged(alignmentGeometry, geometry);
+					const reset =
+						alignmentDocuments &&
+						(alignmentDocuments[0] !== documents[0] ||
+							alignmentDocuments[1] !== documents[1] ||
+							resized);
+					alignmentDocuments = documents;
+					if (!alignmentGeometry || resized) alignmentGeometry = geometry;
+					if (!reset || !clearLineAlignment(view.a, view.b))
+						alignChangedLines(view.a, view.b, view.linePairs);
+					view.syncScroll();
+				}
+			});
+		};
 		const themes = [new Compartment(), new Compartment()];
 		const language = [new Compartment(), new Compartment()];
 		const paths = ['a', 'b'].map((side) => paneFile(side)?.path ?? session?.path);
@@ -413,77 +441,23 @@
 						update.transactions.some((tr) => tr.effects.length)) &&
 					!alignmentFrame
 				) {
-					// Align after both virtualized editors have measured their visible lines.
-					alignmentFrame = requestAnimationFrame(() => {
-						alignmentFrame = 0;
-						if (!disposed && view) {
-							const documents = [view.a.state.doc, view.b.state.doc] as const;
-							const geometry = [
-								view.a.contentDOM.clientWidth,
-								view.b.contentDOM.clientWidth,
-								view.a.defaultLineHeight,
-								view.b.defaultLineHeight
-							].join(':');
-							const reset =
-								alignmentDocuments &&
-								(alignmentDocuments[0] !== documents[0] ||
-									alignmentDocuments[1] !== documents[1] ||
-									geometry !== alignmentGeometry);
-							const resized = alignmentDocuments && geometry !== alignmentGeometry;
-							alignmentDocuments = documents;
-							alignmentGeometry = geometry;
-							const previousSpacersA = view.a.state.field(lineAlignment);
-							const previousSpacersB = view.b.state.field(lineAlignment);
-							if (!reset || !clearLineAlignment(view.a, view.b))
-								alignChangedLines(view.a, view.b, view.chunks);
-							if (resized) {
-								// Reflow can leave one viewport entirely inside an old EOF spacer.
-								// Measure both panes around the row the reader was looking at.
-								const top = Math.max(0, node.getBoundingClientRect().top - view.a.documentTop);
-								const position = Math.min(
-									view.a.lineBlockAtHeight(top).from,
-									view.a.state.doc.length
-								);
-								const other = pairedLinePosition(
-									view.a.state.doc,
-									view.b.state.doc,
-									view.chunks,
-									position
-								);
-								view.a.dispatch({
-									effects: EditorView.scrollIntoView(position, { y: 'start', yMargin: 0 })
-								});
-								view.b.dispatch({
-									effects: EditorView.scrollIntoView(other, { y: 'start', yMargin: 0 })
-								});
-							}
-							// Remeasuring unchanged spacers feeds CodeMirror's own layout updates back into itself.
-							if (
-								resized ||
-								previousSpacersA !== view.a.state.field(lineAlignment) ||
-								previousSpacersB !== view.b.state.field(lineAlignment)
-							)
-								view.reconfigure({});
-						}
-					});
+					scheduleAlignment();
 				}
 			}),
 			EditorView.theme({
-				'&': { fontSize: '0.75rem' },
+				'&': { fontSize: '0.75rem', height: '100%' },
+				'.cm-scroller': { overflowY: 'auto' },
 				'.cm-content': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' },
 				'&.cm-focused': { outline: 'none' }
 			})
 		];
 		void (async () => {
 			try {
-				const { MergeView } = await import('@codemirror/merge');
 				if (disposed) return;
-				view = new MergeView({
+				view = new DiffEditorView({
 					a: { doc: working, extensions: extensions('a', 0) },
 					b: { doc: proposal, extensions: extensions('b', 1) },
-					parent: node,
-					gutter: !ignoreWhitespace && !ignoreEmphasis,
-					diffConfig: diffEditorConfig
+					parent: node
 				});
 				merge = view;
 				refresh();
@@ -535,11 +509,23 @@
 		ariaLabel={session.title || $i18n.t('Compare revision')}
 		size="full"
 		containerClassName="p-2 sm:p-4"
-		className="h-[calc(100dvh-2rem)] overflow-hidden rounded-2xl bg-white dark:bg-gray-900 !border-0"
+		className="h-[calc(100dvh-2rem)] overflow-hidden rounded-2xl bg-base-0 dark:bg-base-900 !border-0"
 		onRequestClose={requestClose}
 	>
 		<!-- svelte-ignore a11y-no-static-element-interactions -->
-		<div class="diff-editor flex h-full min-h-0 flex-col text-xs" on:keydown|capture={preventSave}>
+		<div
+			class="diff-editor flex h-full min-h-0 flex-col text-xs"
+			on:keydown|capture={preventSave}
+			on:keydown={(event) => {
+				if (
+					event.key === 'Escape' &&
+					event.target instanceof Element &&
+					event.target.closest('.cm-editor')
+				) {
+					event.stopPropagation();
+				}
+			}}
+		>
 			<header class="flex shrink-0 flex-wrap items-center gap-2 px-5 pt-4 pb-2">
 				<div class="min-w-0 flex-1">
 					<Tooltip content={session.path ?? ''} allowHTML={false} className="min-w-0">
@@ -554,7 +540,7 @@
 				{#if comparing}
 					<div class="comparison-controls flex flex-wrap items-center gap-1.5">
 						<div class="mr-1 flex items-center gap-1.5">
-							<span class="whitespace-nowrap text-gray-500" role="status" aria-live="polite"
+							<span class="whitespace-nowrap text-base-500" role="status" aria-live="polite"
 								>{loading
 									? $i18n.t('Loading...')
 									: chunkCount
@@ -566,7 +552,7 @@
 							>
 							{#if approximate}<span
 									role="img"
-									class="text-gray-500"
+									class="text-base-500"
 									aria-label={$i18n.t('Approximate comparison')}
 									title={$i18n.t(
 										'Comparison reached its time limit; some changes are grouped together.'
@@ -643,7 +629,7 @@
 					<Dropdown bind:this={optionsDropdown} bind:show={showOptions} align="end">
 						<button
 							type="button"
-							class="comparison-options shrink-0 text-gray-500 hover:text-gray-900 dark:hover:text-white"
+							class="comparison-options shrink-0 text-base-500 hover:text-base-900 dark:hover:text-base-0"
 							disabled={loading}
 							aria-label={$i18n.t('Comparison options')}
 							aria-haspopup="menu"
@@ -712,7 +698,7 @@
 				{/if}
 				<button
 					type="button"
-					class="comparison-close shrink-0 text-gray-500 hover:text-gray-900 dark:hover:text-white"
+					class="comparison-close shrink-0 text-base-500 hover:text-base-900 dark:hover:text-base-0"
 					aria-label={$i18n.t('Close')}
 					on:click|stopPropagation={requestClose}><XMark className="size-4" /></button
 				>
@@ -727,7 +713,7 @@
 									{@const lines = (side === 'a' ? working : proposal).split(/\r\n|\r|\n/).length}
 									{@const file = (side === 'a') !== swapped ? session.leftFile : session.rightFile}
 									<div
-										class="pane-header flex min-w-0 items-center gap-2 rounded-lg bg-gray-50/70 px-3 py-2 text-gray-500 dark:bg-white/[0.03]"
+										class="pane-header flex min-w-0 items-center gap-2 rounded-lg bg-base-50/70 px-3 py-2 text-base-500 dark:bg-base-0/[0.03]"
 									>
 										<Tooltip content={file?.path ?? ''} allowHTML={false} className="min-w-0">
 											<span class="block truncate font-medium"
@@ -767,7 +753,7 @@
 										>
 										<button
 											type="button"
-											class="shrink-0 rounded px-1 hover:text-gray-900 dark:hover:text-white"
+											class="shrink-0 rounded px-1 hover:text-base-900 dark:hover:text-base-0"
 											aria-label={file
 												? $i18n.t('Copy {{name}} to clipboard', { name: file.name })
 												: side === 'a'
@@ -859,7 +845,7 @@
 			{/if}
 			{#if session.mode === 'edit'}
 				<footer class="flex shrink-0 flex-wrap items-center gap-2 px-5 py-3">
-					<p class="mr-auto text-gray-500">
+					<p class="mr-auto text-base-500">
 						{applyDescription ??
 							$i18n.t('Apply uses the proposed revision on the right. Save your draft afterward.')}
 					</p>
@@ -896,7 +882,7 @@
 		border-radius: 4px;
 	}
 	.diff-overview:focus-visible {
-		outline: 2px solid var(--color-gray-500);
+		outline: 2px solid var(--color-base-500);
 		outline-offset: 2px;
 	}
 	.diff-overview svg {
@@ -948,14 +934,14 @@
 			color 150ms;
 	}
 	.secondary {
-		background: var(--color-gray-100);
-		color: var(--color-gray-800);
+		background: var(--color-base-100);
+		color: var(--color-base-800);
 	}
 	.secondary:hover {
-		background: color-mix(in oklab, var(--color-gray-100) 70%, transparent);
+		background: color-mix(in oklab, var(--color-base-100) 70%, transparent);
 	}
 	.primary {
-		background: var(--color-gray-900);
+		background: var(--color-base-900);
 		color: white;
 	}
 	.primary:hover {
@@ -969,28 +955,30 @@
 		opacity: 0.6;
 	}
 	button:focus-visible {
-		outline: 2px solid var(--color-gray-500);
+		outline: 2px solid var(--color-base-500);
 		outline-offset: 2px;
 	}
 	:global(.dark) .secondary {
-		background: var(--color-gray-850);
+		background: var(--color-base-850);
 		color: white;
 	}
 	:global(.dark) .secondary:hover {
-		background: color-mix(in oklab, var(--color-gray-850) 60%, transparent);
+		background: color-mix(in oklab, var(--color-base-850) 60%, transparent);
 	}
 	:global(.dark) .primary {
-		background: var(--color-gray-100);
-		color: var(--color-gray-900);
+		background: var(--color-base-100);
+		color: var(--color-base-900);
 	}
 	:global(.dark) .primary:hover {
 		background: white;
 	}
 	.merge-container :global(.cm-mergeView) {
 		height: 100%;
-		overflow: auto;
+		overflow: hidden;
 	}
 	.merge-container :global(.cm-mergeViewEditor) {
+		flex: 1 1 0;
+		overflow: hidden;
 		min-width: 0;
 	}
 	.merge-container :global(.cm-merge-a .cm-changedLine),
@@ -1045,12 +1033,15 @@
 		background: #3e9c89;
 	}
 	:global(.dark) .merge-container :global(.cm-editor) {
-		background: #101413;
+		background: var(--color-base-950);
 	}
 	:global(.dark) .merge-container :global(.cm-gutters) {
-		background: #101413 !important;
+		background: var(--color-base-950) !important;
 	}
 	.merge-container :global(.cm-mergeViewEditors) {
+		height: 100%;
+		display: flex;
+		align-items: stretch;
 		gap: 1rem;
 	}
 	.diff-editor :global(.cm-gutters) {

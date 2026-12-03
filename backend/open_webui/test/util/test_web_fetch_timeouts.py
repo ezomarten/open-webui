@@ -8,40 +8,35 @@ from open_webui.retrieval.utils import get_web_loader_timeout_seconds
 from open_webui.tools.builtin import fetch_url
 
 
-def _request_with_timeout(timeout_value):
-    return SimpleNamespace(
-        app=SimpleNamespace(
-            state=SimpleNamespace(
-                config=SimpleNamespace(
-                    WEB_LOADER_TIMEOUT=timeout_value,
-                    WEB_FETCH_MAX_CONTENT_LENGTH=None,
-                )
-            )
-        )
-    )
+def _config_with_timeout(timeout_value):
+    # fork:chat-timeout-msg — the helper reads the persistent config dict key since v0.13.5
+    return {'web.loader.timeout': timeout_value}
 
 
 def test_get_web_loader_timeout_seconds_uses_fallback_when_config_missing():
-    request = _request_with_timeout('')
-
-    assert get_web_loader_timeout_seconds(request) == 30.0
+    assert get_web_loader_timeout_seconds(_config_with_timeout('')) == 30.0
+    assert get_web_loader_timeout_seconds({}) == 30.0
 
 
 def test_get_web_loader_timeout_seconds_uses_positive_config_value():
-    request = _request_with_timeout('12.5')
-
-    assert get_web_loader_timeout_seconds(request) == 12.5
+    assert get_web_loader_timeout_seconds(_config_with_timeout('12.5')) == 12.5
 
 
 def test_fetch_url_returns_timeout_error_when_fetch_exceeds_budget():
-    request = _request_with_timeout('0.01')
+    async def slow_get(*args, **kwargs):
+        return '0.01'
 
-    async def slow_to_thread(*args, **kwargs):
+    async def slow_fetch(*args, **kwargs):
         await asyncio.sleep(0.05)
         return ('never reached', [])
 
-    with patch('open_webui.tools.builtin.asyncio.to_thread', side_effect=slow_to_thread):
-        result = asyncio.run(fetch_url('https://example.com', __request__=request))
+    fake_config = SimpleNamespace(get=slow_get)
+
+    with (
+        patch('open_webui.tools.builtin.Config', fake_config),
+        patch('open_webui.tools.builtin.get_content_from_url', side_effect=slow_fetch),
+    ):
+        result = asyncio.run(fetch_url('https://example.com', __request__=SimpleNamespace()))
 
     payload = json.loads(result)
     assert payload['error'] == 'URL fetch timed out after 0.01 seconds'

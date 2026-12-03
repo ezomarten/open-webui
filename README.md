@@ -1,4 +1,31 @@
-# Open WebUI 👋
+<h2>Open WebUI</h2>
+
+<p>Open WebUI is <a href="https://docs.openwebui.com/"><strong>a home for AI</strong></a>: an extensible, easy-to-use, self-hosted platform built to run entirely offline. Connect local models through Ollama, use OpenAI-compatible APIs for local and cloud models, or add agents through <a href="https://docs.openwebui.com/features/open-terminal/agents">Agent Client Protocol (ACP)</a>.</p>
+
+[English](README.md) |
+[简体中文](README.zh.md) |
+[繁體中文](README.zht.md) |
+[한국어](README.ko.md) |
+[Deutsch](README.de.md) |
+[Español](README.es.md) |
+[Français](README.fr.md) |
+[Italiano](README.it.md) |
+[Dansk](README.da.md) |
+[日本語](README.ja.md) |
+[Polski](README.pl.md) |
+[Русский](README.ru.md) |
+[Bosanski](README.bs.md) |
+[العربية](README.ar.md) |
+[Norsk](README.no.md) |
+[Português (Brasil)](README.br.md) |
+[ไทย](README.th.md) |
+[Türkçe](README.tr.md) |
+[Українська](README.uk.md) |
+[বাংলা](README.bn.md) |
+[Ελληνικά](README.gr.md) |
+[Tiếng Việt](README.vi.md)
+
+[![Open WebUI Demo](https://cdn.openwebui.com/open-webui-demo.gif)](https://docs.openwebui.com/)
 
 ![GitHub stars](https://img.shields.io/github/stars/open-webui/open-webui?style=social)
 ![GitHub forks](https://img.shields.io/github/forks/open-webui/open-webui?style=social)
@@ -8,13 +35,13 @@
 ![GitHub top language](https://img.shields.io/github/languages/top/open-webui/open-webui)
 ![GitHub last commit](https://img.shields.io/github/last-commit/open-webui/open-webui?color=red)
 [![Discord](https://img.shields.io/badge/Discord-Open_WebUI-blue?logo=discord&logoColor=white)](https://discord.gg/5rJgQTnV4s)
-[![](https://img.shields.io/static/v1?label=Sponsor&message=%E2%9D%A4&logo=GitHub&color=%23fe8e86)](https://github.com/sponsors/open-webui)
+[![](https://img.shields.io/static/v1?label=Sponsor&message=Support&logo=GitHub&color=%23fe8e86)](https://github.com/sponsors/open-webui)
 
-Open WebUI is **a home for AI**, a self-hosted AI platform that's **[extensible](https://docs.openwebui.com/features/extensibility/plugin/)**, **[feature-rich](https://docs.openwebui.com/features/)**, user-friendly, and built to run **[entirely offline](https://openwebui.com/sovereign-ai)**. With support for **Ollama** and **OpenAI-compatible APIs**, it gives you a powerful, provider-agnostic interface for both local and cloud-based models.
+[Explore Open WebUI →](https://docs.openwebui.com/)
 
-Passionate about open-source AI? [Join our team →](https://careers.openwebui.com/)
+### Installation
 
-![Open WebUI Demo](./demo.png)
+[Open WebUI Demo](./demo.png)
 
 > [!TIP]  
 > **Looking for an [Enterprise Plan](https://docs.openwebui.com/enterprise)?** – **[Speak with Our Sales Team Today!](https://docs.openwebui.com/enterprise)**
@@ -23,11 +50,11 @@ For more information, be sure to check out our [Open WebUI Documentation](https:
 
 ## Fork Overview
 
-This repository is a deployment-focused fork of Open WebUI `v0.9.5`. It keeps the upstream application intact where possible and adds the minimum patch set needed for a dual-host deployment where the main app stays protected while anonymous public shares are exposed from a separate host.
+This repository is a deployment-focused fork of Open WebUI `v0.13.5`. It keeps the upstream application intact where possible and adds the minimum patch set needed for a dual-host deployment where the main app stays protected while anonymous public shares are exposed from a separate host.
 
-Fork mainline now tracks upstream `v0.9.5`. The current published fork release is `0.9.5-publicshare.2`.
+Fork mainline now tracks upstream `v0.13.5`. The current published fork release is `0.12.3-publicshare.1` (the `0.13.5-publicshare.1` sync is pending release).
 
-The local build path in this README targets the current `v0.9.5` fork head. GHCR examples below are pinned to the latest published release tag.
+The local build path in this README targets the current `v0.13.5` fork head. GHCR examples below are pinned to the latest published release tag.
 
 ### Fork-specific additions
 
@@ -42,7 +69,7 @@ The local build path in this README targets the current `v0.9.5` fork head. GHCR
 Build locally:
 
 ```bash
-docker build --provenance=false --sbom=false --build-arg USE_SLIM=true -t open-webui-public-share .
+docker build --provenance=false --sbom=false --build-arg USE_SLIM=false -t open-webui-public-share .
 ```
 
 Pull the current published release image:
@@ -297,50 +324,78 @@ If you're experiencing connection issues, it’s often due to the WebUI docker c
 **Example Docker Command**:
 
 ```bash
-docker run -d --network=host -v open-webui:/app/backend/data -e OLLAMA_BASE_URL=http://127.0.0.1:11434 --name open-webui --restart always ghcr.io/open-webui/open-webui:main
+# With uv installed (macOS/Linux)
+DATA_DIR=~/.open-webui uvx --python 3.12 open-webui@latest serve
+
+# Or install and run with pip (Python 3.12)
+pip install open-webui
+open-webui serve
 ```
 
-### Keeping Your Docker Installation Up-to-Date
+Then open [http://localhost:8080](http://localhost:8080).
 
-Check our Updating Guide available in our [Open WebUI Documentation](https://docs.openwebui.com/getting-started/updating).
-
-### Using the Dev Branch 🌙
-
-> [!WARNING]
-> The `:dev` branch contains the latest unstable features and changes. Use it at your own risk as it may have bugs or incomplete features.
-
-If you want to try out the latest bleeding-edge features and are okay with occasional instability, you can use the `:dev` tag like this:
+#### Docker
 
 ```bash
-docker run -d -p 3000:8080 -v open-webui:/app/backend/data --name open-webui --add-host=host.docker.internal:host-gateway --restart always ghcr.io/open-webui/open-webui:dev
+docker run -d -p 3000:8080 --add-host=host.docker.internal:host-gateway -v open-webui:/app/backend/data --name open-webui --restart always ghcr.io/open-webui/open-webui:main
 ```
 
-### Offline Mode
+Then open [http://localhost:3000](http://localhost:3000).
 
-If you are running Open WebUI in an offline environment, you can set the `HF_HUB_OFFLINE` environment variable to `1` to prevent attempts to download models from the internet.
+| Image tag | Includes                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------- |
+| `:main`   | Standard image with local AI dependencies                                                |
+| `:slim`   | Lightweight image using external services for embeddings, document extraction, and voice |
+| `:cuda`   | Open WebUI with CUDA acceleration                                                        |
+| `:ollama` | Open WebUI bundled with Ollama                                                           |
+| `:dev`    | Latest development build                                                                 |
 
-```bash
-export HF_HUB_OFFLINE=1
-```
+Add these options to `docker run` before the image name as needed:
 
-## What's Next? 🌟
+| Option                                               | Purpose                                                                                  |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `-e OLLAMA_BASE_URL=http://your-ollama-server:11434` | Connect to Ollama on another server                                                      |
+| `-e OPENAI_API_KEY=your_secret_key`                  | Set your OpenAI API key                                                                  |
+| `-e HF_HUB_OFFLINE=1`                                | Disable Hugging Face model downloads for offline use                                     |
+| `--gpus all`                                         | Enable Nvidia GPU access for `:cuda` or `:ollama`; requires the Nvidia Container Toolkit |
 
-Discover upcoming features on our roadmap in the [Open WebUI Documentation](https://docs.openwebui.com/roadmap/).
+See the [Docker installation guide](https://docs.openwebui.com/getting-started/quick-start/) for setup instructions and configuration options.
 
-## License 📜
+#### Desktop App
 
-This project contains code under multiple licenses. The current codebase includes components licensed under the Open WebUI License with an additional requirement to preserve the "Open WebUI" branding, as well as prior contributions under their respective original licenses. For a detailed record of license changes and the applicable terms for each section of the code, please refer to [LICENSE_HISTORY](./LICENSE_HISTORY). For complete and updated licensing details, please see the [LICENSE](./LICENSE) and [LICENSE_HISTORY](./LICENSE_HISTORY) files.
+[Download the native desktop app](https://github.com/open-webui/desktop) for macOS, Windows, and Linux.
 
-## Support 💬
+[Read the docs →](https://docs.openwebui.com/getting-started/)
 
-If you have any questions, suggestions, or need assistance, please open an issue or join our
-[Open WebUI Discord community](https://discord.gg/5rJgQTnV4s) to connect with us! 🤝
+### Ecosystem
 
-## Security 🛡️
+- [Open Terminal](https://github.com/open-webui/open-terminal) / [Terminals (Enterprise)](https://github.com/open-webui/terminals): The action layer that turns Open WebUI into a full agent harness, with enterprise orchestration for per-user workspaces.
+- [Knowledge Base Sync (oikb)](https://github.com/open-webui/oikb): Mirror folders, repos, buckets, and wikis into Open WebUI Knowledge Bases with incremental sync.
+- [Open WebUI Computer](https://github.com/open-webui/computer): Your computer in any browser: files, editor, terminal, git, and optional AI agents, running on your real machine.
 
-If you believe you've found a security vulnerability, or something that shouldn't be disclosed publicly, please [reach out confidentially through our responsible disclosure program on GitHub](https://github.com/open-webui/open-webui/security). We accept reports only through GitHub, not through any other platform. Thank you for helping us keep Open WebUI secure!
+See the [ecosystem documentation](https://docs.openwebui.com/ecosystem/) for details.
 
-## Star History
+### Troubleshooting and Updates
+
+See the [troubleshooting guide](https://docs.openwebui.com/troubleshooting/) for connection issues and the [updating guide](https://docs.openwebui.com/getting-started/updating) to update your installation.
+
+### Documentation
+
+See the [docs](https://docs.openwebui.com/) for configuration and usage, and the [roadmap](https://docs.openwebui.com/roadmap/) for planned work.
+
+For Docker Compose, Kubernetes, and other setups, see the [installation docs](https://docs.openwebui.com/getting-started/).
+
+### Support
+
+[Open an issue](https://github.com/open-webui/open-webui/issues) or [start a discussion](https://github.com/open-webui/open-webui/discussions).
+
+Find us on [Reddit](https://www.reddit.com/r/OpenWebUI/), [X](https://x.com/OpenWebUI), and [Discord](https://discord.gg/5rJgQTnV4s).
+
+### Security
+
+Report vulnerabilities privately through [GitHub security advisories](https://github.com/open-webui/open-webui/security). Security reports are accepted only through GitHub.
+
+### Star History
 
 <a href="https://star-history.com/#open-webui/open-webui&Date">
   <picture>
@@ -350,6 +405,10 @@ If you believe you've found a security vulnerability, or something that shouldn'
   </picture>
 </a>
 
----
+#### License
 
-Created by [Timothy Jaeryang Baek](https://github.com/tjbck) - Let's make Open WebUI even more amazing together! 💪
+Includes code under the Open WebUI License, which requires preserving the Open WebUI branding, and prior contributions under their original licenses. See [LICENSE](./LICENSE) and [LICENSE_HISTORY](./LICENSE_HISTORY) for terms and history.
+
+[Enterprise](https://docs.openwebui.com/enterprise) · [Careers](https://careers.openwebui.com/) · [Sponsor](https://github.com/sponsors/open-webui)
+
+Created by [Timothy Jaeryang Baek](https://github.com/tjbck).

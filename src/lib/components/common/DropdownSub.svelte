@@ -5,9 +5,9 @@
 
 	/** CSS classes for the sub-content container */
 	export let contentClass =
-		'select-none rounded-2xl p-1 z-50 bg-white dark:bg-gray-850 dark:text-white shadow-lg border border-gray-100 dark:border-gray-800';
+		'select-none rounded-2xl p-1 z-50 bg-base-0 dark:bg-base-850 dark:text-base-0 shadow-lg border border-base-100 dark:border-base-800';
 
-	/** Max width in px, enforced at the component level */
+	/** Max width at the default 16px root size; scales with the interface. */
 	export let maxWidth = 200;
 
 	/** Side offset from the trigger in px (visual gap, bridged by invisible padding) */
@@ -149,8 +149,13 @@
 
 	function portal(node: HTMLElement) {
 		document.body.appendChild(node);
+
+		const mutationObserver = new MutationObserver(markMenuItems);
+		mutationObserver.observe(node, { childList: true, subtree: true });
+
 		return {
 			destroy() {
+				mutationObserver.disconnect();
 				if (node.parentNode) {
 					node.parentNode.removeChild(node);
 				}
@@ -165,8 +170,8 @@
 <div
 	bind:this={triggerEl}
 	class="w-full {($settings?.highContrastMode ?? false)
-		? '[&>button:hover]:bg-gray-200! dark:[&>button:hover]:bg-gray-800!'
-		: '[&>button:hover]:bg-gray-50/60 dark:[&>button:hover]:bg-gray-800/60'}"
+		? '[&>button:hover]:bg-base-200! dark:[&>button:hover]:bg-base-800!'
+		: '[&>button:hover]:bg-base-50/60 dark:[&>button:hover]:bg-base-800/60'}"
 	data-dropdown-sub-trigger-id={dropdownSubId}
 	on:mouseenter={handleMouseEnter}
 	on:mouseleave={handleMouseLeave}

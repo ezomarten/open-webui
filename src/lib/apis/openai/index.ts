@@ -15,7 +15,7 @@ export const getErrorMessage = (err: any, fallback = 'Server connection failed')
 			err?.message,
 			err?.content,
 			err
-		].find((value) => typeof value === 'string') ?? fallback
+		].find((value) => typeof value === 'string' && value.trim()) ?? fallback
 	);
 };
 
@@ -201,7 +201,6 @@ export const getOpenAIModelsDirect = async (url: string, key: string, config: ob
 
 	return normalizeOpenAIModelsResponse(url, config, res); // fork:openrouter-zdr
 };
-
 export const getOpenAIModels = async (token: string, urlIdx?: number) => {
 	let error = null;
 
@@ -423,7 +422,7 @@ export const deleteProviderModel = async (token: string, urlIdx: number, model: 
 export const verifyOpenAIConnection = async (
 	token: string = '',
 	connection: Record<string, any> = {},
-	direct: boolean = false
+	direct: boolean = false // fork:openrouter-zdr direct connections bypass the server verify proxy
 ) => {
 	const { url, key, config } = connection;
 	if (!url) {
@@ -465,10 +464,10 @@ export const verifyOpenAIConnection = async (
 				error = `OpenAI: ${err?.error?.message ?? 'Network Problem'}`;
 				return [];
 			});
+	}
 
-		if (error) {
-			throw error;
-		}
+	if (error) {
+		throw error;
 	}
 
 	return res;

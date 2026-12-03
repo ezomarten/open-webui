@@ -17,6 +17,10 @@
 	import CloudArrowUp from '$lib/components/icons/CloudArrowUp.svelte';
 	import Pin from '$lib/components/icons/Pin.svelte';
 	import PinSlash from '$lib/components/icons/PinSlash.svelte';
+	import FolderIcon from '$lib/components/icons/Folder.svelte';
+	import Check from '$lib/components/icons/Check.svelte';
+	import { folders } from '$lib/stores';
+	import EditPencilIcon from '$lib/components/layout/Sidebar/icons/EditPencil.svelte';
 
 	const i18n = getContext<any>('i18n');
 
@@ -29,6 +33,10 @@
 
 	export let onDownload: (type: string) => void = (_type: string) => {};
 	export let onDelete: () => void = () => {};
+	export let onRename: NoteMenuAction = null;
+	export let onMove: ((folderId: string | null) => void) | null = null;
+	/** The note's current folder, for the Move submenu. */
+	export let folderId: string | null = null;
 	export let onPin: NoteMenuAction = null;
 	export let isPinned = false;
 
@@ -64,8 +72,56 @@
 
 	<div slot="content">
 		<div
-			class="w-[180px] max-w-[calc(100vw-32px)] text-sm rounded-2xl px-1 py-1 border border-gray-100 dark:border-gray-800 z-50 bg-white dark:bg-gray-850 dark:text-white shadow-lg"
+			class="w-[180px] max-w-[calc(100vw-32px)] text-sm rounded-2xl px-1 py-1 border border-base-100 dark:border-base-800 z-50 bg-base-0 dark:bg-base-850 dark:text-base-0 shadow-lg"
 		>
+			{#if onRename}
+				<button
+					type="button"
+					class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
+					on:click={() => {
+						handleAction(onRename);
+					}}
+				>
+					<EditPencilIcon className="size-3.5" strokeWidth="1.5" />
+					<div class="flex items-center">{$i18n.t('Rename')}</div>
+				</button>
+			{/if}
+
+			{#if onMove && (folderId || $folders.length > 0)}
+				<DropdownSub contentClass="select-none z-50 max-h-52 overflow-y-auto scrollbar-hidden">
+					<button
+						slot="trigger"
+						class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
+					>
+						<FolderIcon className="size-3.5" />
+						<div class="flex items-center">{$i18n.t('Move')}</div>
+					</button>
+
+					{#if folderId}
+						<button
+							class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
+							on:click={() => {
+								handleAction(() => onMove?.(null));
+							}}
+						>
+							<div class="flex items-center">{$i18n.t('No folder')}</div>
+						</button>
+					{/if}
+					{#each [...$folders].sort((a, b) => b.updated_at - a.updated_at) as folder (folder.id)}
+						<button
+							class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
+							disabled={folder.id === folderId}
+							on:click={() => {
+								handleAction(() => onMove?.(folder.id));
+							}}
+						>
+							<div class="shrink-0"><FolderIcon className="size-3.5" /></div>
+							<div class="min-w-0 flex-1 truncate text-left">{folder?.name ?? 'Folder'}</div>
+							{#if folder.id === folderId}<Check className="size-3! shrink-0" />{/if}
+						</button>
+					{/each}
+				</DropdownSub>
+			{/if}
 			{#if showAutoFormat}
 				<Tooltip
 					className="w-full"
@@ -75,7 +131,7 @@
 				>
 					<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 					<div
-						class="select-none flex h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-[0.8125rem] hover:bg-gray-50/60 dark:hover:bg-gray-800/60"
+						class="select-none flex h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-[0.8125rem] hover:bg-base-50/60 dark:hover:bg-base-800/60"
 						on:click={(e) => e.preventDefault()}
 					>
 						<Bold className="size-3.5 shrink-0" strokeWidth="2" />
@@ -83,13 +139,13 @@
 						<Switch bind:state={autoFormat} ariaLabel={$i18n.t('Formatting')} />
 					</div>
 				</Tooltip>
-				<hr />
+				<hr class="border-base-100 dark:border-base-800" />
 			{/if}
 			{#if onImport}
 				<DropdownSub>
 					<button
 						slot="trigger"
-						class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+						class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 					>
 						<DocumentArrowUp strokeWidth="2" />
 						<div class="flex items-center">{$i18n.t('Import')}</div>
@@ -98,13 +154,13 @@
 					<DropdownSub>
 						<button
 							slot="trigger"
-							class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+							class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 						>
 							<div class="flex items-center line-clamp-1">{$i18n.t('Markdown')} (.md)</div>
 						</button>
 
 						<button
-							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 							on:click={() => {
 								handleAction(() => onImport('markdown', 'replace'));
 							}}
@@ -113,7 +169,7 @@
 						</button>
 
 						<button
-							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 							on:click={() => {
 								handleAction(() => onImport('markdown', 'append-end'));
 							}}
@@ -122,7 +178,7 @@
 						</button>
 
 						<button
-							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 							on:click={() => {
 								handleAction(() => onImport('markdown', 'insert-cursor'));
 							}}
@@ -134,13 +190,13 @@
 					<DropdownSub>
 						<button
 							slot="trigger"
-							class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+							class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 						>
 							<div class="flex items-center line-clamp-1">{$i18n.t('Plain text (.txt)')}</div>
 						</button>
 
 						<button
-							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 							on:click={() => {
 								handleAction(() => onImport('plain-text', 'replace'));
 							}}
@@ -149,7 +205,7 @@
 						</button>
 
 						<button
-							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 							on:click={() => {
 								handleAction(() => onImport('plain-text', 'append-end'));
 							}}
@@ -158,7 +214,7 @@
 						</button>
 
 						<button
-							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 							on:click={() => {
 								handleAction(() => onImport('plain-text', 'insert-cursor'));
 							}}
@@ -172,14 +228,14 @@
 			<DropdownSub>
 				<button
 					slot="trigger"
-					class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+					class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 				>
 					<Download strokeWidth="2" />
 					<div class="flex items-center">{$i18n.t('Download')}</div>
 				</button>
 
 				<button
-					class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+					class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 					on:click={() => {
 						onDownload('txt');
 					}}
@@ -188,7 +244,7 @@
 				</button>
 
 				<button
-					class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+					class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 					on:click={() => {
 						onDownload('md');
 					}}
@@ -197,7 +253,7 @@
 				</button>
 
 				<button
-					class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+					class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 					on:click={() => {
 						onDownload('pdf');
 					}}
@@ -208,7 +264,7 @@
 
 			{#if onAccess}
 				<button
-					class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+					class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 					on:click={() => {
 						handleAction(onAccess);
 					}}
@@ -220,7 +276,7 @@
 
 			{#if onUploadFiles}
 				<button
-					class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+					class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 					on:click={() => {
 						handleAction(onUploadFiles);
 					}}
@@ -234,7 +290,7 @@
 				<DropdownSub>
 					<button
 						slot="trigger"
-						class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+						class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 					>
 						<Share strokeWidth="2" />
 						<div class="flex items-center">{$i18n.t('Share')}</div>
@@ -242,7 +298,7 @@
 
 					{#if onCopyLink}
 						<button
-							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 							on:click={() => {
 								onCopyLink();
 							}}
@@ -254,7 +310,7 @@
 
 					{#if onCopyToClipboard}
 						<button
-							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 							on:click={() => {
 								onCopyToClipboard();
 							}}
@@ -270,7 +326,7 @@
 				<DropdownSub>
 					<button
 						slot="trigger"
-						class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+						class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 					>
 						<Clipboard strokeWidth="2" />
 						<div class="flex items-center">{$i18n.t('Clipboard')}</div>
@@ -280,13 +336,13 @@
 						<DropdownSub>
 							<button
 								slot="trigger"
-								class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+								class="flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 							>
 								<div class="flex items-center line-clamp-1">{$i18n.t('Paste as Markdown')}</div>
 							</button>
 
 							<button
-								class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+								class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 								on:click={() => {
 									handleAction(() => onPasteMarkdown('replace'));
 								}}
@@ -297,7 +353,7 @@
 							</button>
 
 							<button
-								class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+								class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 								on:click={() => {
 									handleAction(() => onPasteMarkdown('append-end'));
 								}}
@@ -306,7 +362,7 @@
 							</button>
 
 							<button
-								class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+								class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 								on:click={() => {
 									handleAction(() => onPasteMarkdown('insert-cursor'));
 								}}
@@ -318,7 +374,7 @@
 
 					{#if onCopyMarkdown}
 						<button
-							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+							class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 							on:click={() => {
 								handleAction(onCopyMarkdown);
 							}}
@@ -332,7 +388,7 @@
 
 			{#if onPin}
 				<button
-					class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+					class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 					on:click={() => {
 						onPin();
 					}}
@@ -348,7 +404,7 @@
 			{/if}
 
 			<button
-				class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl w-full"
+				class="select-none flex gap-2 items-center px-3 py-1.5 text-sm cursor-pointer hover:bg-base-50 dark:hover:bg-base-800 rounded-xl w-full"
 				on:click={() => {
 					onDelete();
 				}}

@@ -26,8 +26,11 @@
 	/** CSS classes for the dropdown content container */
 	export let contentClass = '';
 
-	/** Max height for the dropdown content */
-	export let maxHeight = 'min(32rem, calc(100dvh - 2rem))';
+	const DEFAULT_MAX_HEIGHT = 'min(32rem, calc(100dvh - 2rem))';
+
+	/** Max height for the dropdown content; undefined uses the default */
+	export let maxHeight: string | undefined = undefined;
+	$: effectiveMaxHeight = maxHeight ?? DEFAULT_MAX_HEIGHT;
 
 	/** Side offset in px */
 	export let sideOffset = 4;
@@ -68,8 +71,13 @@
 	}
 
 	/** Svelte action: captures the first child element as the trigger reference */
-	function trigger(node: HTMLElement) {
+	function trigger(node: HTMLElement, expanded: boolean) {
 		triggerEl = (node.firstElementChild as HTMLElement | null) || node;
+		triggerControl = node.querySelector<HTMLElement>(
+			'button, a[href], [tabindex]:not([tabindex="-1"])'
+		);
+		triggerControl?.setAttribute('aria-haspopup', 'true');
+		triggerControl?.setAttribute('aria-expanded', String(expanded));
 		function handleClick(e: MouseEvent) {
 			e.preventDefault();
 			toggleOpen();
@@ -77,12 +85,16 @@
 		function handleKeydown(e) {
 			if (e.key === 'Enter' || e.key === ' ') {
 				e.preventDefault();
-				toggleOpen();
+				if (show) closeDropdown();
+				else openDropdown(true);
 			}
 		}
 		node.addEventListener('click', handleClick);
 		node.addEventListener('keydown', handleKeydown);
 		return {
+			update(expanded: boolean) {
+				triggerControl?.setAttribute('aria-expanded', String(expanded));
+			},
 			destroy() {
 				node.removeEventListener('click', handleClick);
 				node.removeEventListener('keydown', handleKeydown);
@@ -181,6 +193,27 @@
 			show = false;
 			onOpenChange(false);
 		}
+
+		if (
+			['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) &&
+			event.target instanceof HTMLElement &&
+			event.target.matches('[role^="menuitem"]') &&
+			contentEl?.contains(event.target)
+		) {
+			const items = [
+				...contentEl.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([disabled])')
+			].filter((item) => item.getClientRects().length > 0);
+			const index = items.indexOf(event.target);
+			const nextIndex =
+				event.key === 'Home'
+					? 0
+					: event.key === 'End'
+						? items.length - 1
+						: (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+
+			event.preventDefault();
+			items[nextIndex]?.focus();
+		}
 	}
 
 	/** Close the dropdown programmatically */
@@ -210,11 +243,11 @@
 />
 
 <span
-	use:trigger
+	use:trigger={show}
 	style="display: contents; cursor: pointer;"
-	role="button"
-	aria-haspopup="true"
-	aria-expanded={show}
+	role={triggerControl ? undefined : 'button'}
+	aria-haspopup={triggerControl ? undefined : 'true'}
+	aria-expanded={triggerControl ? undefined : show}
 >
 	<slot />
 </span>
@@ -225,7 +258,7 @@
 	<div
 		use:portal
 		bind:this={contentEl}
-		class={contentClass}
+		class="no-drag-region {contentClass}"
 		role="menu"
 		style:max-height={maxHeight}
 		style:overflow-y="auto"
@@ -235,6 +268,7 @@
 			if (closeOnSelect && !e.defaultPrevented) closeDropdown();
 		}}
 		on:pointerdown={(e) => e.stopPropagation()}
+		on:keydown={handleKeydown}
 	>
 		<slot name="content" />
 	</div>
