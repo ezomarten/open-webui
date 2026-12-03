@@ -31,6 +31,7 @@ Whenever a fork-only customization is added, changed, or removed, update this fi
 | `session-cleanup-lock`     | Session cleanup renews its Redis lock on a cadence shorter than the lock TTL to prevent worker churn on multi-worker deployments                                                                                                                  | `fork:session-cleanup-lock`     | [test_session_cleanup_lock_wiring.py](backend/open_webui/test/util/test_session_cleanup_lock_wiring.py)       |
 | `env-changelog-unreleased` | `env.py` CHANGELOG parser tolerates an `Unreleased` heading without breaking imports or image builds                                                                                                                                              | `fork:env-changelog-unreleased` | [test_public_share_wiring.py](backend/open_webui/test/util/test_public_share_wiring.py)                       |
 | `migration-import-order`   | `config.py` defers `run_migrations()` to the bottom of the module so Alembic `env.py` can import fully-initialized config names (upstream's mid-file call fails with a circular ImportError on every startup)                                     | `fork:migration-import-order`   | [test_migration_import_order_wiring.py](backend/open_webui/test/util/test_migration_import_order_wiring.py)   |
+| `migration-lock`           | Multi-worker startups serialize Alembic `run_migrations()` behind a Postgres advisory lock so concurrent workers cannot race on `CREATE TABLE` during new upstream migrations                                                                     | `fork:migration-lock`           | [test_migration_lock_wiring.py](backend/open_webui/test/util/test_migration_lock_wiring.py)                   |
 
 ## Feature Details
 
@@ -150,6 +151,12 @@ Slug: `env-changelog-unreleased`
 Slug: `migration-import-order`
 
 - Upstream `config.py` calls `run_migrations()` at module import time (mid-file). Alembic `migrations/env.py` imports modules that in turn import names defined later in `config.py` (e.g. `ENABLE_LOCAL_WEB_FETCH`), so the call always failed with a circular `ImportError`, every startup logged `Error running migrations`, and Alembic upgrades never applied. The fork defers the call to the bottom of `config.py` so migrations run after the module is fully initialized.
+
+### Database migration advisory lock
+
+Slug: `migration-lock`
+
+- With `UVICORN_WORKERS > 1`, every worker imports `config.py` and therefore calls the deferred `run_migrations()` concurrently. At the v0.13.5 sync this raced on upstream's new migrations: one worker created the `comment` table first and the other five logged `psycopg2.errors.UniqueViolation` (`pg_type` collision) while still racing other DDL. The fork's `run_migrations()` now takes a Postgres advisory lock (`pg_advisory_lock`, keyed on a fixed digest of `open-webui-run-migrations`) around `command.upgrade(...)` when `DATABASE_URL` is Postgres, so exactly one worker migrates while the rest wait, and the lock is released (including on failure) before the worker continues. Non-Postgres deployments keep the plain upgrade path.
 
 ## Public Host Allowlist
 

@@ -61,18 +61,45 @@ logging.getLogger('uvicorn.access').addFilter(EndpointFilter())
 # Initialization
 
 
+# fork:migration-lock — multi-worker startups ran run_migrations() concurrently
+# (UVICORN_WORKERS>1), racing on CREATE TABLE during new upstream migrations
+# (pg_type collision on `comment` at the v0.13.5 sync). Serialize the upgrade
+# with a Postgres advisory lock so exactly one worker migrates while the rest wait.
 def run_migrations():
     log.info('Running migrations')
     try:
         from alembic import command
         from alembic.config import Config as AlembicConfig
+        import hashlib
 
         alembic_cfg = AlembicConfig(OPEN_WEBUI_DIR / 'alembic.ini')
 
         migrations_path = OPEN_WEBUI_DIR / 'migrations'
         alembic_cfg.set_main_option('script_location', str(migrations_path))
 
-        command.upgrade(alembic_cfg, 'head')
+        def _upgrade():
+            command.upgrade(alembic_cfg, 'head')
+
+        if DATABASE_URL and DATABASE_URL.startswith('postgres'):
+            from sqlalchemy import create_engine, text
+
+            lock_key = int.from_bytes(
+                hashlib.sha256(b'open-webui-run-migrations').digest()[:8], 'big'
+            ) - (1 << 63)
+            engine = create_engine(DATABASE_URL, pool_pre_ping=True)
+            try:
+                with engine.connect() as connection:
+                    connection.execute(text('SELECT pg_advisory_lock(:key)'), {'key': lock_key})
+                    try:
+                        _upgrade()
+                    finally:
+                        connection.execute(
+                            text('SELECT pg_advisory_unlock(:key)'), {'key': lock_key}
+                        )
+            finally:
+                engine.dispose()
+        else:
+            _upgrade()
     except Exception as e:
         log.exception(f'Error running migrations: {e}')
         raise

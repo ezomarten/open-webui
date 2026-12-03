@@ -185,6 +185,16 @@
 			"supporting_unit_tests": [],
 			"notable_files": ["backend/open_webui/config.py"],
 			"status": "active"
+		},
+		{
+			"slug": "migration-lock",
+			"summary": "Multi-worker startups serialize Alembic run_migrations() behind a Postgres advisory lock so concurrent workers cannot race on CREATE TABLE during new upstream migrations (pg_type collisions, UniqueViolation).",
+			"sentinel_tag": "fork:migration-lock",
+			"guard_style": "sentinel",
+			"wiring_test": "backend/open_webui/test/util/test_migration_lock_wiring.py",
+			"supporting_unit_tests": [],
+			"notable_files": ["backend/open_webui/config.py"],
+			"status": "active"
 		}
 	],
 	"pending_workflow_improvements": [
